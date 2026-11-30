@@ -28,14 +28,14 @@ class PlantAppServiceTest {
 	@BeforeEach
 	void setUp() {
 		plantRepository.deleteAll();
-		plantAppService = new PlantAppService(plantRepository);
+		plantAppService = new PlantAppService(plantRepository, new TestPlantGatewayFactory());
 	}
 
 	@Test
 	void testGetAvailableCapacity() {
 		LocalDate today = LocalDate.now();
 
-		Double capacity = plantAppService.getCapacity("PL-01", today);
+		Double capacity = plantAppService.checkCapacity("PL-01", today).availableCapacityTons().doubleValue();
 
 		assertEquals(25.5, capacity, 0.001);
 	}
@@ -56,7 +56,7 @@ class PlantAppServiceTest {
 		LocalDate today = LocalDate.now();
 
 		ResponseStatusException error = assertThrows(ResponseStatusException.class,
-				() -> plantAppService.getCapacity("PL-99", today));
+				() -> plantAppService.checkCapacity("PL-99", today));
 
 		assertEquals(404, error.getStatusCode().value());
 	}
@@ -66,7 +66,7 @@ class PlantAppServiceTest {
 		LocalDate date = LocalDate.now().plusDays(11);
 
 		ResponseStatusException error = assertThrows(ResponseStatusException.class,
-				() -> plantAppService.getCapacity("PL-01", date));
+				() -> plantAppService.checkCapacity("PL-01", date));
 
 		assertEquals(404, error.getStatusCode().value());
 	}
@@ -75,7 +75,7 @@ class PlantAppServiceTest {
 	void testSecondPlantCapacity() {
 		LocalDate date = LocalDate.now().plusDays(10);
 
-		Double capacity = plantAppService.getCapacity("PL-02", date);
+		Double capacity = plantAppService.checkCapacity("PL-02", date).availableCapacityTons().doubleValue();
 
 		assertEquals(30.0, capacity, 0.001);
 	}

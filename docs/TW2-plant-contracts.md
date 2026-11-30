@@ -42,24 +42,24 @@ Default address: `localhost:8081`. Each connection carries one request and one r
 
 | Operation | Request fields | Success response fields |
 |---|---|---|
-| `CAP` | `op`, `date` | `ok: true`, `date`, `availableCapacityTons` |
-| `ASSIGN` | `op` plus the five fields of `AssignmentNotice` | `ok: true`, `assignmentId`, `accepted: true` |
+| `CHECK_CAPACITY` | `action: String`, `date: LocalDate`, `notice: null` | `success: true`, `capacity: PlantCapacity`, `receipt: null`, `errorMessage: null` |
+| `REGISTER_ASSIGNMENT` | `action: String`, `date: null`, `notice: AssignmentNotice` | `success: true`, `receipt: AssignmentReceipt`, `capacity: null`, `errorMessage: null` |
 
-Example capacity request and response:
+Example capacity request and response (one JSON line each):
 
 ```json
-{"op":"CAP","date":"2026-11-23"}
-{"ok":true,"date":"2026-11-23","availableCapacityTons":30.00000}
+{"action":"CHECK_CAPACITY","date":"2026-11-29","notice":null}
+{"success":true,"errorMessage":null,"capacity":{"date":"2026-11-29","availableCapacityTons":30.00000},"receipt":null}
 ```
 
 Example assignment request and response:
 
 ```json
-{"op":"ASSIGN","assignmentId":"AS-DEMO-02","date":"2026-11-23","totalDumpsters":2,"totalPackagingContainers":105,"requiredTons":0.00525}
-{"ok":true,"assignmentId":"AS-DEMO-02","accepted":true}
+{"action":"REGISTER_ASSIGNMENT","date":null,"notice":{"assignmentId":"AS-DEMO-02","date":"2026-11-29","totalDumpsters":2,"totalPackagingContainers":105,"requiredTons":0.00525}}
+{"success":true,"errorMessage":null,"capacity":null,"receipt":{"assignmentId":"AS-DEMO-02","accepted":true}}
 ```
 
-On failure, return `ok: false` and a `code`: `INVALID_REQUEST`, `DATE_NOT_FOUND`, `INSUFFICIENT_CAPACITY` or `ASSIGNMENT_ID_CONFLICT`.
+On failure, `success` is `false`, both payloads are `null`, and `errorMessage` contains a code (`INVALID_REQUEST`, `DATE_NOT_FOUND`, `INSUFFICIENT_CAPACITY`, `ASSIGNMENT_ID_CONFLICT`). The Central Server translates these codes to HTTP 400, 404, 409 and 409 respectively. Transport or unexpected response errors map to HTTP 503.
 
 ## Shared behaviour
 

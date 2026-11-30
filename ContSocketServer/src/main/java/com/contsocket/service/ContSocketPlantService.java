@@ -3,8 +3,6 @@ package com.contsocket.service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -31,7 +29,7 @@ public class ContSocketPlantService {
 
     public synchronized PlantCapacity checkCapacity(LocalDate date) {
         if (date == null) {
-            throw new IllegalArgumentException("INVALID_REQUEST: La fecha es obligatoria");
+            throw new IllegalArgumentException("INVALID_REQUEST");
         }
         BigDecimal available = capacityByDate.get(date);
         if (available == null) {
@@ -44,7 +42,7 @@ public class ContSocketPlantService {
         if (notice == null || notice.assignmentId() == null || notice.assignmentId().isBlank()
                 || notice.date() == null || notice.requiredTons() == null
                 || notice.totalDumpsters() < 0 || notice.totalPackagingContainers() < 0
-                || notice.requiredTons().compareTo(BigDecimal.ZERO) <= 0) {
+                || notice.requiredTons().compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("INVALID_REQUEST");
         }
 

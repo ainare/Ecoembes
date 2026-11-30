@@ -11,9 +11,6 @@ import com.ecoembes.domain.Plant;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.ecoembes.domain.PlantCapacity;
 import com.ecoembes.external.PlantGatewayFactory;
-import com.ecoembes.domain.PlantCapacity;
-import com.ecoembes.external.PlantGatewayFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 @Service
 public class PlantAppService {
 

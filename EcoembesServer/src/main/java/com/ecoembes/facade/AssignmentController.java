@@ -15,7 +15,7 @@ import com.ecoembes.config.TokenAuthenticationFilter;
 import com.ecoembes.domain.Assignment;
 import com.ecoembes.domain.Employee;
 import com.ecoembes.dto.AssignmentDTO;
-import com.ecoembes.dto.CreateAssignmentDTO;
+import com.ecoembes.dto.AssignmentRequestDTO;
 import com.ecoembes.service.AssignmentAppService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,7 +46,7 @@ public class AssignmentController {
 	@PostMapping
 	public ResponseEntity<AssignmentDTO> createAssignment(
 			@RequestAttribute(TokenAuthenticationFilter.AUTHENTICATED_EMPLOYEE_ATTRIBUTE) Employee employee,
-			@Valid @RequestBody CreateAssignmentDTO request) {
+			@Valid @RequestBody AssignmentRequestDTO request) {
 		Assignment assignment = assignmentAppService.assignDumpsters(request.getPlantId(), request.getDate(),
 				request.getDumpsterIds(), employee);
 

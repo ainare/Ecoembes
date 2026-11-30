@@ -5,8 +5,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -39,6 +39,7 @@ public class DumpsterAppService {
 		return dumpsterRepository.save(dumpster);
 	}
 
+	@Transactional
 	public DumpsterReading updateDumpster(String id, DumpsterReading reading) {
 
 		Dumpster dumpster = findDumpsterById(id).orElseThrow(
@@ -52,7 +53,7 @@ public class DumpsterAppService {
 
 		reading.setDumpster(dumpster);
 
-		Optional<DumpsterReading> existing = readingRepository.findByDumpsterIdAndDate(id, reading.date());
+		Optional<DumpsterReading> existing = readingRepository.findByDumpsterIdAndDate(id.trim(), reading.date());
 
 		if (existing.isPresent()) {
 			DumpsterReading previous = existing.get();

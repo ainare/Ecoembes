@@ -3,6 +3,7 @@ package com.plassb.facade;
 import java.time.LocalDate;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,7 +24,7 @@ public class PlasSbController {
 	    }
 	
 	    @GetMapping("/capacity")
-	    public PlantCapacityResponse getCapacity(@RequestParam("date") LocalDate date) {
+	    public PlantCapacityResponse getCapacity(@RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
 	
 	        var capacity = plasSbService.getCapacity(date);
 	

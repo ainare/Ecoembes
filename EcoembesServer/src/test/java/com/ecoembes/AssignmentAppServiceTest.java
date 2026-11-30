@@ -1,6 +1,7 @@
 package com.ecoembes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.LocalDate;
@@ -11,6 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.ecoembes.dao.AssignmentItemRepository;
+import com.ecoembes.dao.EmployeeRepository;
+import com.ecoembes.domain.AssignmentStatus;
+import org.springframework.transaction.PlatformTransactionManager;
 import com.ecoembes.dao.AssignmentRepository;
 import com.ecoembes.dao.DumpsterReadingRepository;
 import com.ecoembes.dao.DumpsterRepository;
@@ -41,7 +45,11 @@ class AssignmentAppServiceTest {
 	private AssignmentRepository assignmentRepository;
 	@Autowired
 	private AssignmentItemRepository assignmentItemRepository;
-	private final Employee employee = new Employee("EMP-001", "employee@example.test", "demo");
+	@Autowired
+	private EmployeeRepository employeeRepository;
+	@Autowired
+	private PlatformTransactionManager transactionManager;
+	private Employee employee;
 	private DumpsterAppService dumpsterAppService;
 	private PlantAppService plantAppService;
 	private AssignmentAppService assignmentAppService;
@@ -57,8 +65,10 @@ class AssignmentAppServiceTest {
 		plantRepository.deleteAll();
 
 		dumpsterAppService = new DumpsterAppService(dumpsterRepository, readingRepository);
-		plantAppService = new PlantAppService(plantRepository);
-		assignmentAppService = new AssignmentAppService(dumpsterAppService, plantAppService, assignmentRepository);
+		TestPlantGatewayFactory factory = new TestPlantGatewayFactory();
+		plantAppService = new PlantAppService(plantRepository, factory);
+		assignmentAppService = new AssignmentAppService(dumpsterAppService, plantAppService, assignmentRepository, factory, transactionManager);
+		employee = employeeRepository.findById("EMP-001").orElseThrow();
 		date = LocalDate.now();
 
 		createDumpster("D-101", 75);
@@ -78,6 +88,7 @@ class AssignmentAppServiceTest {
 		assertEquals(2, result.totalDumpsters());
 		assertEquals(105, result.totalPackagingContainers());
 		assertEquals("EMP-001", result.employee().getEmployeeId());
+        assertEquals(AssignmentStatus.CONFIRMED, result.getStatus());
 	}
 
 	@Test
@@ -127,17 +138,16 @@ class AssignmentAppServiceTest {
 		Assignment first = assignmentAppService.assignDumpsters("PL-01", date, List.of("D-101"), employee);
 		Assignment second = assignmentAppService.assignDumpsters("PL-01", date, List.of("D-102"), employee);
 
-		assertEquals("AS-001", first.assignmentId());
-		assertEquals("AS-002", second.assignmentId());
+		assertNotEquals(first.assignmentId(), second.assignmentId());
 	}
 
 	@Test
 	void testAssignmentReservesCapacity() {
-		double capacityBefore = plantAppService.getCapacity("PL-01", date);
+		double capacityBefore = plantAppService.checkCapacity("PL-01", date).availableCapacityTons().doubleValue();
 
 		assignmentAppService.assignDumpsters("PL-01", date, List.of("D-101"), employee);
 
-		double capacityAfter = plantAppService.getCapacity("PL-01", date);
+		double capacityAfter = plantAppService.checkCapacity("PL-01", date).availableCapacityTons().doubleValue();
 
 		// 75 envases x 0.05 kg / 1000 = 0.00375 toneladas.
 		assertEquals(capacityBefore - 0.00375, capacityAfter, 0.000001);
@@ -152,7 +162,7 @@ class AssignmentAppServiceTest {
 				() -> assignmentAppService.assignDumpsters("PL-01", date, List.of("D-103"), employee));
 
 		assertEquals(409, error.getStatusCode().value());
-		assertEquals(25.5, plantAppService.getCapacity("PL-01", date), 0.000001);
+		assertEquals(25.5, plantAppService.checkCapacity("PL-01", date).availableCapacityTons().doubleValue(), 0.000001);
 	}
 
 	@Test

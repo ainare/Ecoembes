@@ -17,13 +17,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ecoembes.domain.Dumpster;
 import com.ecoembes.domain.DumpsterReading;
-import com.ecoembes.dto.CreateDumpsterDTO;
+import com.ecoembes.dto.DumpsterRequestDTO;
 import com.ecoembes.dto.DumpsterDTO;
 import com.ecoembes.dto.DumpsterReadingDTO;
 import com.ecoembes.dto.DumpsterStatusDTO;
 import com.ecoembes.dto.DumpsterUsageDTO;
-import com.ecoembes.dto.UpdateDumpsterDTO;
-import com.ecoembes.dto.UpdateDumpsterResponseDTO;
+import com.ecoembes.dto.DumpsterReadingRequestDTO;
+import com.ecoembes.dto.DumpsterReadingResponseDTO;
 import com.ecoembes.service.DumpsterAppService;
 
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -46,7 +46,7 @@ public class DumpsterController {
 	@ApiResponse(responseCode = "401", description = "Invalid or missing token")
 	@ApiResponse(responseCode = "409", description = "Dumpster ID already exists")
 	@PostMapping
-	public ResponseEntity<DumpsterDTO> createDumpster(@Valid @RequestBody CreateDumpsterDTO request) {
+	public ResponseEntity<DumpsterDTO> createDumpster(@Valid @RequestBody DumpsterRequestDTO request) {
 		Dumpster created = dumpsterAppService.createDumpster(new Dumpster(request.getId(), request.getAddress(),
 				request.getPostalCode(), request.getInitialCapacity()));
 
@@ -61,13 +61,13 @@ public class DumpsterController {
 	@ApiResponse(responseCode = "401", description = "Invalid or missing token")
 	@ApiResponse(responseCode = "404", description = "Dumpster not found")
 	@PutMapping("/{id}")
-	public ResponseEntity<UpdateDumpsterResponseDTO> updateDumpster(@PathVariable("id") String id,
-			@Valid @RequestBody UpdateDumpsterDTO request) {
+	public ResponseEntity<DumpsterReadingResponseDTO> updateDumpster(@PathVariable("id") String id,
+			@Valid @RequestBody DumpsterReadingRequestDTO request) {
 		DumpsterReading saved = dumpsterAppService.updateDumpster(id,
 				new DumpsterReading(request.getDate(), request.getEstimatedContainers(), request.getFillLevel()));
 
 		return ResponseEntity.ok(
-				new UpdateDumpsterResponseDTO(id.trim(), saved.date(), saved.estimatedContainers(), saved.fillLevel()));
+				new DumpsterReadingResponseDTO(id.trim(), saved.date(), saved.estimatedContainers(), saved.fillLevel()));
 	}
 
 	@GetMapping("/{id}/usage")

@@ -8,6 +8,7 @@ import java.util.concurrent.Executors;
 
 import com.contsocket.service.ContSocketPlantService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 public class ContSocketTcpServer {
@@ -20,7 +21,8 @@ public class ContSocketTcpServer {
     public ContSocketTcpServer(int port, ContSocketPlantService plantService) {
         this.port = port;
         this.plantService = plantService;
-        this.objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        this.objectMapper = new ObjectMapper().registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         this.executorService = Executors.newCachedThreadPool();
     }
 
@@ -33,6 +35,7 @@ public class ContSocketTcpServer {
 
             while (!Thread.currentThread().isInterrupted()) {
                 Socket clientSocket = serverSocket.accept();
+                clientSocket.setSoTimeout(3000);
                 executorService.submit(new ClientHandler(clientSocket, plantService, objectMapper));
             }
         } catch (IOException e) {

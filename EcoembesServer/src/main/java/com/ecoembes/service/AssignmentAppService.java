@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,7 +19,6 @@ import com.ecoembes.domain.DumpsterReading;
 import com.ecoembes.domain.Employee;
 import com.ecoembes.domain.Plant;
 
-import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -26,7 +26,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ecoembes.domain.AssignmentNotice;
 import com.ecoembes.domain.AssignmentReceipt;
 import com.ecoembes.external.PlantGatewayFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class AssignmentAppService {
@@ -214,10 +213,10 @@ public class AssignmentAppService {
 
 	            throw new ResponseStatusException(
 	                    HttpStatus.CONFLICT,
-	                    "PL-01 has rejected the assignment");
+	                    "The recycling plant has rejected the assignment");
 	        }
 
-	        // Si PL-01 acepta, confirmamos la asignación en nuestra base de datos.
+	        // Si la planta acepta, confirmamos la asignación en nuestra base de datos.
 	        return transactionTemplate.execute(status -> {
 	            Assignment stored = assignmentRepository.findById(assignment.assignmentId())
 	                    .orElseThrow(() -> new ResponseStatusException(
@@ -236,7 +235,7 @@ public class AssignmentAppService {
 	    } catch (ResponseStatusException ex) {
 	        // Si es un error definitivo, liberamos los contenedores.
 	        // Si es 503, conservamos el PENDING y su ID para poder reintentarlo.
-	        if (ex.getStatusCode().value() != 503) {
+	        if (ex.getStatusCode().is4xxClientError()) {
 	            transactionTemplate.executeWithoutResult(status ->
 	                    assignmentRepository.deleteById(assignment.assignmentId()));
 	        }
@@ -314,8 +313,7 @@ public class AssignmentAppService {
 	}
 
 	
-	@Transactional
-	public Assignment confirmAssignment(String assignmentId) {
+	public synchronized Assignment confirmAssignment(String assignmentId) {
 
 		Assignment assignment = assignmentRepository.findById(assignmentId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
@@ -324,15 +322,11 @@ public class AssignmentAppService {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Assignment already confirmed");
 		}
 
-		assignment.setStatus(AssignmentStatus.CONFIRMED);
-		return assignmentRepository.save(assignment);
+        // A pending assignment can only be confirmed after the remote plant accepts it.
+        return sendAssignment(assignment);
 	}
 
 	private String generateAssignmentId() {
-		int nextId = 1;
-		while (assignmentRepository.existsById(String.format("AS-%03d", nextId))) {
-			nextId++;
-		}
-		return String.format("AS-%03d", nextId);
+        return "AS-" + UUID.randomUUID();
 	}
 }

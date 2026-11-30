@@ -6,7 +6,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.plassb.dao.PlantCapacityRepository;
 import com.plassb.domain.PlantCapacityDay;
 import java.util.Optional;
-import org.springframework.transaction.annotation.Transactional;
 import com.plassb.dao.ReceivedAssignmentRepository;
 import com.plassb.domain.ReceivedAssignment;
 import com.plassb.facade.AssignmentNotice;
@@ -45,7 +44,7 @@ public class PlasSbService {
 	            throw new AssignmentConflictException("El identificador ya existe con otros datos");
 	        }
 	
-	        PlantCapacityDay capacity = plantCapacityRepository.findById(notice.date())
+	        PlantCapacityDay capacity = plantCapacityRepository.findByDate(notice.date())
 	                .orElseThrow(() -> new CapacityNotFoundException(
 	                        "No existe capacidad para la fecha " + notice.date()));
 	
