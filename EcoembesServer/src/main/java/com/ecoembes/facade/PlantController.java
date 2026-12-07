@@ -1,6 +1,7 @@
 package com.ecoembes.facade;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.ecoembes.dto.PlantCapacityDTO;
+import com.ecoembes.dto.PlantDTO;
 import com.ecoembes.service.PlantAppService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
@@ -32,6 +34,15 @@ public class PlantController {
         this.plantAppService = plantAppService;
     }
 
+    @Operation(summary = "List recycling plants")
+    @ApiResponse(responseCode = "200", description = "Plant catalog")
+    @ApiResponse(responseCode = "401", description = "Invalid or missing token")
+    @GetMapping
+    public ResponseEntity<List<PlantDTO>> getAllPlants() {
+        return ResponseEntity.ok(plantAppService.getAllPlants().stream()
+                .map(plant -> new PlantDTO(plant.getId(), plant.getName())).toList());
+    }
+
     @Operation(
             summary = "Consultar capacidad de una planta",
             description = "Devuelve la capacidad disponible de una planta para una fecha determinada."
@@ -40,13 +51,14 @@ public class PlantController {
     @ApiResponse(responseCode = "400", description = "Fecha o parámetros incorrectos")
     @ApiResponse(responseCode = "401", description = "Empleado no autenticado")
     @ApiResponse(responseCode = "404", description = "Planta o capacidad no encontrada")
+    @ApiResponse(responseCode = "503", description = "External plant unavailable")
     @GetMapping("/{id}/capacity")
     public ResponseEntity<PlantCapacityDTO> getCapacity(
             @PathVariable("id") String id,
             @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-    	PlantCapacity capacity = plantAppService.checkCapacity(id, date);
+    	PlantCapacity capacity = plantAppService.getCapacity(id, date);
 
-    	return ResponseEntity.ok(new PlantCapacityDTO(id, capacity.date(),
+    	return ResponseEntity.ok(new PlantCapacityDTO(id.trim(), capacity.date(),
     	                capacity.availableCapacityTons().doubleValue()
     	        )
     	);

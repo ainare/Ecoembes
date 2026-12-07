@@ -1,0 +1,44 @@
+@startuml
+hide footbox
+title Check Recycling Plant Capacity — central server design
+actor Employee
+participant "PlantController" as Controller
+participant "PlantAppService" as Service
+participant "IPlantRepository" as DAO
+participant "PlantGatewayFactory" as Factory
+Employee -> Controller : GET /plants/{id}/capacity?date=...
+activate Controller
+Controller -> Service : getCapacity(id, date)
+activate Service
+Service -> Service : findPlant(id)
+Service -> DAO : findById(id)
+DAO --> Service : Optional<Plant>
+Service -> Factory : createPlant(plant.id)
+activate Factory
+alt PL-01
+    create participant "gateway : IPlantGateway" as Gateway
+    Factory -> Gateway : <<create>> PlasSbGateway(baseUri, timeout)
+else PL-02
+    Factory -> Gateway : <<create>> ContSocketGateway(host, port, timeout)
+end
+note right of Gateway
+  Same role in either alternative,
+  bound to the created concrete object.
+end note
+Factory --> Service : gateway : IPlantGateway
+deactivate Factory
+Service -> Gateway : checkCapacity(date)
+activate Gateway
+note right of Gateway
+  The selected gateway communicates
+  with its plant (HTTP or TCP).
+  External implementation is omitted.
+end note
+Gateway --> Service : PlantCapacity
+deactivate Gateway
+Service --> Controller : PlantCapacity
+deactivate Service
+Controller -> Controller : new PlantCapacityDTO(id, date, tons)
+Controller --> Employee : HTTP 200 + JSON
+deactivate Controller
+@enduml

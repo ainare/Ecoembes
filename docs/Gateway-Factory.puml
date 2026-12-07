@@ -1,0 +1,60 @@
+@startuml
+skinparam classAttributeIconSize 0
+package facade {
+  class PlantController {
+    +getAllPlants(): ResponseEntity<List<PlantDTO>>
+    +getCapacity(id: String, date: LocalDate): ResponseEntity<PlantCapacityDTO>
+  }
+  class DumpsterController {
+    +getAllDumpsters(): ResponseEntity<List<DumpsterDTO>>
+  }
+}
+package service {
+  class PlantAppService {
+    +getAllPlants(): List<Plant>
+    +findPlant(plantId: String): Plant
+    +getCapacity(plantId: String, date: LocalDate): PlantCapacity
+  }
+  class DumpsterAppService {
+    +getAllDumpsters(): List<Dumpster>
+  }
+  class AssignmentAppService
+}
+package dao {
+  interface IPlantRepository {
+    +findAll(): List<Plant>
+    +findById(id: String): Optional<Plant>
+  }
+  interface IDumpsterRepository {
+    +findAll(): List<Dumpster>
+  }
+}
+package external {
+  interface IPlantGateway {
+    +checkCapacity(date: LocalDate): PlantCapacity
+    +registerAssignment(notice: AssignmentNotice): AssignmentReceipt
+  }
+  class PlantGatewayFactory {
+    +createPlant(plantId: String): IPlantGateway
+  }
+  class PlasSbGateway {
+    +PlasSbGateway(baseUri: URI, timeout: Duration)
+  }
+  class ContSocketGateway {
+    +ContSocketGateway(host: String, port: int, timeout: Duration)
+  }
+}
+PlantController --> "1" PlantAppService
+DumpsterController --> "1" DumpsterAppService
+PlantAppService --> "1" IPlantRepository
+DumpsterAppService --> "1" IDumpsterRepository
+PlantAppService --> "1" PlantGatewayFactory
+AssignmentAppService --> "1" PlantGatewayFactory
+PlantAppService ..> IPlantGateway : uses
+AssignmentAppService ..> IPlantGateway : uses
+PlantGatewayFactory ..> IPlantGateway : returns
+PlantGatewayFactory ..> PlasSbGateway : <<create>>
+PlantGatewayFactory ..> ContSocketGateway : <<create>>
+PlasSbGateway ..|> IPlantGateway
+ContSocketGateway ..|> IPlantGateway
+@enduml

@@ -5,4 +5,3 @@ public enum FillLevel {
     ORANGE,
     RED
 }
-

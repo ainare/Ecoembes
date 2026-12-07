@@ -13,18 +13,12 @@ import com.contsocket.model.PlantCapacity;
 
 public class ContSocketPlantService {
 
-    private static final BigDecimal DEFAULT_DAILY_CAPACITY = new BigDecimal("30.00000");
-
     private final Map<LocalDate, BigDecimal> capacityByDate = new HashMap<>();
     private final Map<String, AssignmentNotice> receivedNotices = new HashMap<>();
     private final Map<String, AssignmentReceipt> processedAssignments = new HashMap<>();
 
-    public ContSocketPlantService() {
-        LocalDate today = LocalDate.now();
-        
-        for (int i = 0; i <= 10; i++) {
-            capacityByDate.put(today.plusDays(i), DEFAULT_DAILY_CAPACITY);
-        }
+    public synchronized void addCapacityIfAbsent(LocalDate date, BigDecimal tons) {
+        capacityByDate.putIfAbsent(date, tons);
     }
 
     public synchronized PlantCapacity checkCapacity(LocalDate date) {

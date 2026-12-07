@@ -63,4 +63,3 @@ public class DumpsterRequestDTO {
         this.initialCapacity = initialCapacity;
     }
 }
-

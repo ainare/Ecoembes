@@ -11,7 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.ecoembes.dao.AssignmentRepository;
+import com.ecoembes.dao.IAssignmentRepository;
 import com.ecoembes.domain.Assignment;
 import com.ecoembes.domain.AssignmentStatus;
 import com.ecoembes.domain.Dumpster;
@@ -20,33 +20,29 @@ import com.ecoembes.domain.Employee;
 import com.ecoembes.domain.Plant;
 
 import java.math.BigDecimal;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.ecoembes.domain.AssignmentNotice;
 import com.ecoembes.domain.AssignmentReceipt;
 import com.ecoembes.external.PlantGatewayFactory;
+import com.ecoembes.external.IPlantGateway;
 
 @Service
 public class AssignmentAppService {
 
-	// Peso estimado de cada envase: 50 gramos.
-	private static final double KG_PER_PACKAGE = 0.05;
-	private static final double KG_PER_TON = 1000.0;
 	private static final BigDecimal TONS_PER_CONTAINER = new BigDecimal("0.00005");
 	
 	private final DumpsterAppService dumpsterAppService;
 	private final PlantAppService plantAppService;
-	private final AssignmentRepository assignmentRepository;
+	private final IAssignmentRepository assignmentRepository;
 	private final PlantGatewayFactory gatewayFactory;
 	private final TransactionTemplate transactionTemplate;
 	
 
-	@Autowired
 	public AssignmentAppService(
 	        DumpsterAppService dumpsterAppService,
 	        PlantAppService plantAppService,
-	        AssignmentRepository assignmentRepository,
+	        IAssignmentRepository assignmentRepository,
 	        PlantGatewayFactory gatewayFactory,
 	        PlatformTransactionManager transactionManager) {
 
@@ -57,26 +53,8 @@ public class AssignmentAppService {
 	    this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
 
-	// Constructor para mantener la compatibilidad con los tests antiguos.
-	public AssignmentAppService(
-	        DumpsterAppService dumpsterAppService,
-	        PlantAppService plantAppService,
-	        AssignmentRepository assignmentRepository) {
-
-	    this.dumpsterAppService = dumpsterAppService;
-	    this.plantAppService = plantAppService;
-	    this.assignmentRepository = assignmentRepository;
-	    this.gatewayFactory = null;
-	    this.transactionTemplate = null;
-	}
-
 	public synchronized Assignment assignDumpsters(
 	        String plantId, LocalDate date, List<String> dumpsterIds, Employee employee) {
-
-	    // Compatibilidad con los tests antiguos que utilizan el constructor de tres parámetros.
-	    if (gatewayFactory == null || transactionTemplate == null) {
-	        return assignDumpstersLegacy(plantId, date, dumpsterIds, employee);
-	    }
 
 	    if (plantId == null || plantId.isBlank() || date == null
 	            || dumpsterIds == null || dumpsterIds.isEmpty()) {
@@ -149,7 +127,7 @@ public class AssignmentAppService {
 	        return assignmentRepository.save(assignment);
 	    });
 
-	    // La petición HTTP se realiza fuera de la transacción anterior.
+	    // La petición externa se realiza fuera de la transacción anterior.
 	    return sendAssignment(newAssignment);
 	}
 	
@@ -203,13 +181,14 @@ public class AssignmentAppService {
 	            requiredTons);
 
 	    try {
-	        AssignmentReceipt receipt = gatewayFactory
-	                .forPlant(assignment.plant().getId())
-	                .registerAssignment(notice);
+	        IPlantGateway gateway = gatewayFactory.createPlant(assignment.plant().getId());
+	        AssignmentReceipt receipt = gateway.registerAssignment(notice);
 
-	        if (receipt == null
-	                || !receipt.accepted()
-	                || !assignment.assignmentId().equals(receipt.assignmentId())) {
+	        if (receipt == null || !assignment.assignmentId().equals(receipt.assignmentId())) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Invalid assignment receipt");
+            }
+
+            if (!receipt.accepted()) {
 
 	            throw new ResponseStatusException(
 	                    HttpStatus.CONFLICT,
@@ -243,75 +222,6 @@ public class AssignmentAppService {
 	    }
 	}
 	
-	
-	private Assignment assignDumpstersLegacy(
-	        String plantId, LocalDate date, List<String> dumpsterIds, Employee employee) {
-
-	    if (plantId == null || plantId.isBlank() || date == null
-	            || dumpsterIds == null || dumpsterIds.isEmpty()) {
-	        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid assignment data");
-	    }
-
-	    if (employee == null || employee.getEmployeeId() == null
-	            || employee.getEmployeeId().isBlank()) {
-	        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Employee not authenticated");
-	    }
-
-	    Plant plant = plantAppService.findPlant(plantId.trim());
-	    plantAppService.getCapacity(plant.getId(), date);
-
-	    Set<String> uniqueIds = new LinkedHashSet<>();
-
-	    for (String id : dumpsterIds) {
-	        String normalizedId = id == null ? "" : id.trim();
-
-	        if (normalizedId.isEmpty() || !uniqueIds.add(normalizedId)) {
-	            throw new ResponseStatusException(
-	                    HttpStatus.BAD_REQUEST, "Invalid or repeated dumpster ID");
-	        }
-	    }
-
-	    List<Dumpster> dumpsters = new ArrayList<>();
-	    int totalPackagingContainers = 0;
-
-	    for (String dumpsterId : uniqueIds) {
-
-	        if (assignmentRepository.existsByDateAndItems_Dumpster_Id(date, dumpsterId)) {
-	            throw new ResponseStatusException(
-	                    HttpStatus.CONFLICT, "Dumpster already assigned for this date: " + dumpsterId);
-	        }
-
-	        Dumpster dumpster = dumpsterAppService.findDumpsterById(dumpsterId)
-	                .orElseThrow(() -> new ResponseStatusException(
-	                        HttpStatus.NOT_FOUND, "Dumpster " + dumpsterId + " not found"));
-	        
-	        DumpsterReading reading = dumpsterAppService.getReading(dumpsterId, date);
-
-	        int estimated = reading.estimatedContainers();
-
-	        if (estimated < 0) {
-	            throw new ResponseStatusException(
-	                    HttpStatus.BAD_REQUEST, "Negative packaging count");
-	        }
-
-	        try {
-	            totalPackagingContainers = Math.addExact(totalPackagingContainers, estimated);
-	        } catch (ArithmeticException ex) {
-	            throw new ResponseStatusException(
-	                    HttpStatus.BAD_REQUEST, "Total packaging count is too large");
-	        }
-	        dumpsters.add(dumpster);
-	    }
-
-	    double requiredTons = totalPackagingContainers * KG_PER_PACKAGE / KG_PER_TON;
-	    plantAppService.reserveCapacity(plant.getId(), date, requiredTons);
-	    String assignmentId = generateAssignmentId();
-	    Assignment assignment = new Assignment(assignmentId, plant, employee, date, 
-	    		dumpsters, totalPackagingContainers);
-
-	    return assignmentRepository.save(assignment);
-	}
-
 	
 	public synchronized Assignment confirmAssignment(String assignmentId) {
 

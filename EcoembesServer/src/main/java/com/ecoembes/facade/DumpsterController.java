@@ -41,6 +41,15 @@ public class DumpsterController {
 		this.dumpsterAppService = dumpsterAppService;
 	}
 
+    @ApiResponse(responseCode = "200", description = "Dumpster catalog")
+    @ApiResponse(responseCode = "401", description = "Invalid or missing token")
+    @GetMapping
+    public ResponseEntity<List<DumpsterDTO>> getAllDumpsters() {
+        return ResponseEntity.ok(dumpsterAppService.getAllDumpsters().stream()
+                .map(d -> new DumpsterDTO(d.id(), d.address(), d.postalCode(), d.initialCapacity()))
+                .toList());
+    }
+
 	@ApiResponse(responseCode = "201", description = "Dumpster created")
 	@ApiResponse(responseCode = "400", description = "Invalid dumpster data")
 	@ApiResponse(responseCode = "401", description = "Invalid or missing token")

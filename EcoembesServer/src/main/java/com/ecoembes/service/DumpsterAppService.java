@@ -10,21 +10,26 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.ecoembes.dao.DumpsterRepository;
-import com.ecoembes.dao.DumpsterReadingRepository;
+import com.ecoembes.dao.IDumpsterRepository;
+import com.ecoembes.dao.IDumpsterReadingRepository;
 import com.ecoembes.domain.Dumpster;
 import com.ecoembes.domain.DumpsterReading;
 
 @Service
 public class DumpsterAppService {
 
-	private final DumpsterRepository dumpsterRepository;
-	private final DumpsterReadingRepository readingRepository;
+	private final IDumpsterRepository dumpsterRepository;
+	private final IDumpsterReadingRepository readingRepository;
 
-	public DumpsterAppService(DumpsterRepository dumpsterRepository, DumpsterReadingRepository readingRepository) {
+	public DumpsterAppService(IDumpsterRepository dumpsterRepository, IDumpsterReadingRepository readingRepository) {
 		this.dumpsterRepository = dumpsterRepository;
 		this.readingRepository = readingRepository;
 	}
+
+    public List<Dumpster> getAllDumpsters() {
+        return dumpsterRepository.findAll().stream()
+                .sorted(Comparator.comparing(Dumpster::id)).toList();
+    }
 
 	public Dumpster createDumpster(Dumpster request) {
 

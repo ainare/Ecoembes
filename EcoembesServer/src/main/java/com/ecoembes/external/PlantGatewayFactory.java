@@ -17,10 +17,10 @@ public class PlantGatewayFactory {
     private final long timeoutMs;
 
     public PlantGatewayFactory(
-            @Value("${ecoembes.plants.plas-sb.base-url:http://localhost:8082}") String plasSbBaseUrl,
-            @Value("${ecoembes.plants.cont-socket.host:localhost}") String contSocketHost,
-            @Value("${ecoembes.plants.cont-socket.port:8081}") int contSocketPort,
-            @Value("${ecoembes.plants.timeout-ms:3000}") long timeoutMs) {
+            @Value("${ecoembes.plants.plas-sb.base-url}") String plasSbBaseUrl,
+            @Value("${ecoembes.plants.cont-socket.host}") String contSocketHost,
+            @Value("${ecoembes.plants.cont-socket.port}") int contSocketPort,
+            @Value("${ecoembes.plants.timeout-ms}") long timeoutMs) {
 
         this.plasSbBaseUrl = plasSbBaseUrl;
         this.contSocketHost = contSocketHost;
@@ -28,7 +28,7 @@ public class PlantGatewayFactory {
         this.timeoutMs = timeoutMs;
     }
 
-    public PlantGateway forPlant(String plantId) {
+    public IPlantGateway createPlant(String plantId) {
         if ("PL-01".equals(plantId)) {
             return new PlasSbGateway(
                     URI.create(plasSbBaseUrl),

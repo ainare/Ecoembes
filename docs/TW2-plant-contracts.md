@@ -2,7 +2,7 @@
 
 ## Shared Java interface
 
-The Central Server uses `PlantGateway` for both plants:
+The Central Server uses `IPlantGateway` for both plants:
 
 - `PlantCapacity checkCapacity(LocalDate date)`
 - `AssignmentReceipt registerAssignment(AssignmentNotice notice)`
@@ -38,7 +38,7 @@ Example accepted response:
 
 ## ContSocket (PL-02) — TCP
 
-Default address: `localhost:8081`. Each connection carries one request and one response. Each message is a single UTF-8 JSON line followed by a newline. The server flushes the response before closing the connection.
+Default address: `localhost:8081` (configured in `contsocket.properties` and the central `application.properties`). Each connection carries one request and one response. Each message is a single UTF-8 JSON line followed by a newline. The server flushes the response before closing the connection.
 
 | Operation | Request fields | Success response fields |
 |---|---|---|

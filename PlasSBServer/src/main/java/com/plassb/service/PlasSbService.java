@@ -3,10 +3,10 @@ package com.plassb.service;
 import java.time.LocalDate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.plassb.dao.PlantCapacityRepository;
+import com.plassb.dao.IPlantCapacityRepository;
 import com.plassb.domain.PlantCapacityDay;
 import java.util.Optional;
-import com.plassb.dao.ReceivedAssignmentRepository;
+import com.plassb.dao.IReceivedAssignmentRepository;
 import com.plassb.domain.ReceivedAssignment;
 import com.plassb.facade.AssignmentNotice;
 import com.plassb.facade.AssignmentReceipt;
@@ -15,10 +15,10 @@ import com.plassb.facade.AssignmentResult;
 @Service
 public class PlasSbService {
 
-	    private final PlantCapacityRepository plantCapacityRepository;
-	    private final ReceivedAssignmentRepository receivedAssignmentRepository;
+	    private final IPlantCapacityRepository plantCapacityRepository;
+	    private final IReceivedAssignmentRepository receivedAssignmentRepository;
 	
-	    public PlasSbService(PlantCapacityRepository plantCapacityRepository,ReceivedAssignmentRepository receivedAssignmentRepository) {
+	    public PlasSbService(IPlantCapacityRepository plantCapacityRepository,IReceivedAssignmentRepository receivedAssignmentRepository) {
 	        this.plantCapacityRepository = plantCapacityRepository;
 	        this.receivedAssignmentRepository = receivedAssignmentRepository;
 	    }

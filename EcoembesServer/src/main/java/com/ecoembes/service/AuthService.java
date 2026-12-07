@@ -19,13 +19,17 @@ public class AuthService {
     }
 
     // Login
-    public String login(String email, String password) {
+    public synchronized String login(String email, String password) {
         Employee employee = employeeService.authenticate(email, password)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Invalid email or password"
                 ));
 
-        String token = String.valueOf(System.currentTimeMillis());
+        long timestamp = System.currentTimeMillis();
+        String token = Long.toString(timestamp);
+        while (sessionService.findSessionByToken(token).isPresent()) {
+            token = Long.toString(++timestamp);
+        }
         sessionService.createSession(token, employee);
         return token;
     }

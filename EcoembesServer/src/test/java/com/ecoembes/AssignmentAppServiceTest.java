@@ -11,14 +11,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.ecoembes.dao.AssignmentItemRepository;
-import com.ecoembes.dao.EmployeeRepository;
+import com.ecoembes.dao.IAssignmentItemRepository;
+import com.ecoembes.dao.IEmployeeRepository;
 import com.ecoembes.domain.AssignmentStatus;
 import org.springframework.transaction.PlatformTransactionManager;
-import com.ecoembes.dao.AssignmentRepository;
-import com.ecoembes.dao.DumpsterReadingRepository;
-import com.ecoembes.dao.DumpsterRepository;
-import com.ecoembes.dao.PlantRepository;
+import com.ecoembes.dao.IAssignmentRepository;
+import com.ecoembes.dao.IDumpsterReadingRepository;
+import com.ecoembes.dao.IDumpsterRepository;
+import com.ecoembes.dao.IPlantRepository;
 import com.ecoembes.domain.Assignment;
 import com.ecoembes.domain.Dumpster;
 import com.ecoembes.domain.DumpsterReading;
@@ -35,18 +35,18 @@ import org.springframework.boot.test.context.SpringBootTest;
 class AssignmentAppServiceTest {
 
 	@Autowired
-	private DumpsterRepository dumpsterRepository;
+	private IDumpsterRepository dumpsterRepository;
 
 	@Autowired
-	private DumpsterReadingRepository readingRepository;
+	private IDumpsterReadingRepository readingRepository;
 	@Autowired
-	private PlantRepository plantRepository;
+	private IPlantRepository plantRepository;
 	@Autowired
-	private AssignmentRepository assignmentRepository;
+	private IAssignmentRepository assignmentRepository;
 	@Autowired
-	private AssignmentItemRepository assignmentItemRepository;
+	private IAssignmentItemRepository assignmentItemRepository;
 	@Autowired
-	private EmployeeRepository employeeRepository;
+	private IEmployeeRepository employeeRepository;
 	@Autowired
 	private PlatformTransactionManager transactionManager;
 	private Employee employee;
@@ -54,6 +54,7 @@ class AssignmentAppServiceTest {
 	private PlantAppService plantAppService;
 	private AssignmentAppService assignmentAppService;
 	private LocalDate date;
+    private TestPlantGatewayFactory factory;
 
 	@BeforeEach
 	void setUp() {
@@ -62,10 +63,9 @@ class AssignmentAppServiceTest {
 		assignmentRepository.deleteAllInBatch();
 		readingRepository.deleteAll();
 		dumpsterRepository.deleteAll();
-		plantRepository.deleteAll();
 
 		dumpsterAppService = new DumpsterAppService(dumpsterRepository, readingRepository);
-		TestPlantGatewayFactory factory = new TestPlantGatewayFactory();
+		factory = new TestPlantGatewayFactory();
 		plantAppService = new PlantAppService(plantRepository, factory);
 		assignmentAppService = new AssignmentAppService(dumpsterAppService, plantAppService, assignmentRepository, factory, transactionManager);
 		employee = employeeRepository.findById("EMP-001").orElseThrow();
@@ -79,6 +79,32 @@ class AssignmentAppServiceTest {
 		dumpsterAppService.createDumpster(new Dumpster(id, "Calle Mayor 12", "48001", 100));
 		dumpsterAppService.updateDumpster(id, new DumpsterReading(date, containers, FillLevel.GREEN));
 	}
+
+    @Test
+    void testGetAllDumpsters() {
+        assertEquals(List.of("D-101", "D-102"),
+                dumpsterAppService.getAllDumpsters().stream().map(Dumpster::id).toList());
+        assertEquals(2, new com.ecoembes.facade.DumpsterController(dumpsterAppService)
+                .getAllDumpsters().getBody().size());
+    }
+
+    @Test
+    void testPendingAssignmentCanBeRecovered() {
+        factory.setAvailable(false);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> assignmentAppService.assignDumpsters("PL-02", date, List.of("D-101"), employee));
+        assertEquals(503, error.getStatusCode().value());
+        Assignment pending = assignmentRepository.findAll().getFirst();
+        assertEquals(AssignmentStatus.PENDING, pending.getStatus());
+        factory.setAvailable(true);
+        Assignment confirmed = assignmentAppService.confirmAssignment(pending.assignmentId());
+        assertEquals(pending.assignmentId(), confirmed.assignmentId());
+        assertEquals(AssignmentStatus.CONFIRMED, confirmed.getStatus());
+        assertEquals(29.99625, plantAppService.getCapacity("PL-02", date)
+                .availableCapacityTons().doubleValue(), 0.000001);
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> assignmentAppService.confirmAssignment(pending.assignmentId())).getStatusCode().value());
+    }
 
 	@Test
 	void testCreateAssignment() {
@@ -143,11 +169,11 @@ class AssignmentAppServiceTest {
 
 	@Test
 	void testAssignmentReservesCapacity() {
-		double capacityBefore = plantAppService.checkCapacity("PL-01", date).availableCapacityTons().doubleValue();
+		double capacityBefore = plantAppService.getCapacity("PL-01", date).availableCapacityTons().doubleValue();
 
 		assignmentAppService.assignDumpsters("PL-01", date, List.of("D-101"), employee);
 
-		double capacityAfter = plantAppService.checkCapacity("PL-01", date).availableCapacityTons().doubleValue();
+		double capacityAfter = plantAppService.getCapacity("PL-01", date).availableCapacityTons().doubleValue();
 
 		// 75 envases x 0.05 kg / 1000 = 0.00375 toneladas.
 		assertEquals(capacityBefore - 0.00375, capacityAfter, 0.000001);
@@ -162,7 +188,7 @@ class AssignmentAppServiceTest {
 				() -> assignmentAppService.assignDumpsters("PL-01", date, List.of("D-103"), employee));
 
 		assertEquals(409, error.getStatusCode().value());
-		assertEquals(25.5, plantAppService.checkCapacity("PL-01", date).availableCapacityTons().doubleValue(), 0.000001);
+		assertEquals(25.5, plantAppService.getCapacity("PL-01", date).availableCapacityTons().doubleValue(), 0.000001);
 	}
 
 	@Test

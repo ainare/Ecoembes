@@ -17,21 +17,17 @@ import com.ecoembes.domain.AssignmentNotice;
 import com.ecoembes.domain.AssignmentReceipt;
 import com.ecoembes.domain.PlantCapacity;
 
-public class PlasSbGateway implements PlantGateway {
+public class PlasSbGateway implements IPlantGateway {
 
 	    private final URI baseUri;
 	    private final Duration timeout;
-	    private final HttpClient httpClient;
-	    private final JsonMapper jsonMapper;
+	    	    private final JsonMapper jsonMapper;
 	
 	    public PlasSbGateway(URI baseUri, Duration timeout) {
 	        this.baseUri = baseUri;
 	        this.timeout = timeout;
 	
-	        this.httpClient = HttpClient.newBuilder()
-	                .connectTimeout(timeout)
-	                .build();
-	
+
 	        this.jsonMapper = JsonMapper.builder()
 	                .findAndAddModules()
 	                .build();
@@ -52,7 +48,13 @@ public class PlasSbGateway implements PlantGateway {
 	        }
 	
 	        try {
-	            return jsonMapper.readValue(response.body(), PlantCapacity.class);
+	            PlantCapacity capacity = jsonMapper.readValue(response.body(), PlantCapacity.class);
+                if (capacity == null || !date.equals(capacity.date())
+                        || capacity.availableCapacityTons() == null
+                        || capacity.availableCapacityTons().signum() < 0) {
+                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Invalid plant capacity response");
+                }
+                return capacity;
 	
 	        } catch (JacksonException e) {
 	            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Respuesta JSON inválida de PlasSB", e);
@@ -92,7 +94,7 @@ public class PlasSbGateway implements PlantGateway {
 	
 	    private HttpResponse<String> send(HttpRequest request) {
 	
-	        try {
+	        try (HttpClient httpClient = HttpClient.newBuilder().connectTimeout(timeout).build()) {
 	            return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 	
 	        } catch (InterruptedException e) {

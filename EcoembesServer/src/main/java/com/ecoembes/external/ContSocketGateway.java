@@ -22,7 +22,7 @@ import com.ecoembes.domain.PlantCapacity;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
-public class ContSocketGateway implements PlantGateway {
+public class ContSocketGateway implements IPlantGateway {
 
     private final String host;
     private final int port;
@@ -46,7 +46,9 @@ public class ContSocketGateway implements PlantGateway {
         if (!response.success()) {
             throw plantError(response.errorMessage());
         }
-        if (response.capacity() == null) {
+        if (response.capacity() == null || !date.equals(response.capacity().date())
+                || response.capacity().availableCapacityTons() == null
+                || response.capacity().availableCapacityTons().signum() < 0) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Respuesta sin capacidad de PL-02");
         }
         return response.capacity();

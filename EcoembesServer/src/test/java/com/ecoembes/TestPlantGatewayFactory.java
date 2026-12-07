@@ -9,12 +9,17 @@ import org.springframework.web.server.ResponseStatusException;
 import com.ecoembes.domain.AssignmentNotice;
 import com.ecoembes.domain.AssignmentReceipt;
 import com.ecoembes.domain.PlantCapacity;
-import com.ecoembes.external.PlantGateway;
+import com.ecoembes.external.IPlantGateway;
 import com.ecoembes.external.PlantGatewayFactory;
 
 /** Deterministic test double for the remote plant APIs; no network required. */
 final class TestPlantGatewayFactory extends PlantGatewayFactory {
-    private final Map<String, PlantGateway> gateways = new HashMap<>();
+    private final Map<String, IPlantGateway> gateways = new HashMap<>();
+    private boolean available = true;
+
+    void setAvailable(boolean available) {
+        this.available = available;
+    }
 
     TestPlantGatewayFactory() {
         super("http://localhost:8082", "localhost", 8081, 3000);
@@ -23,18 +28,19 @@ final class TestPlantGatewayFactory extends PlantGatewayFactory {
     }
 
     @Override
-    public PlantGateway forPlant(String plantId) {
-        PlantGateway gateway = gateways.get(plantId);
+    public IPlantGateway createPlant(String plantId) {
+        if (!available) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        IPlantGateway gateway = gateways.get(plantId);
         if (gateway == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return gateway;
     }
 
-    private PlantGateway gateway(String initial) {
+    private IPlantGateway gateway(String initial) {
         Map<LocalDate, BigDecimal> capacities = new HashMap<>();
         Map<String, AssignmentNotice> accepted = new HashMap<>();
         LocalDate today = LocalDate.now();
         for (int i = 0; i <= 10; i++) capacities.put(today.plusDays(i), new BigDecimal(initial));
-        return new PlantGateway() {
+        return new IPlantGateway() {
             @Override
             public PlantCapacity checkCapacity(LocalDate date) {
                 BigDecimal balance = capacities.get(date);

@@ -55,4 +55,3 @@ public class DumpsterReadingResponseDTO {
         this.fillLevel = fillLevel;
     }
 }
-

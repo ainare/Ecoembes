@@ -52,4 +52,3 @@ public class AssignmentRequestDTO {
         this.dumpsterIds = dumpsterIds;
     }
 }
-

@@ -14,12 +14,14 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 public class ContSocketTcpServer {
 
     private final int port;
+    private final int timeoutMs;
     private final ContSocketPlantService plantService;
     private final ObjectMapper objectMapper;
     private final ExecutorService executorService;
 
-    public ContSocketTcpServer(int port, ContSocketPlantService plantService) {
+    public ContSocketTcpServer(int port, int timeoutMs, ContSocketPlantService plantService) {
         this.port = port;
+        this.timeoutMs = timeoutMs;
         this.plantService = plantService;
         this.objectMapper = new ObjectMapper().registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -35,7 +37,7 @@ public class ContSocketTcpServer {
 
             while (!Thread.currentThread().isInterrupted()) {
                 Socket clientSocket = serverSocket.accept();
-                clientSocket.setSoTimeout(3000);
+                clientSocket.setSoTimeout(timeoutMs);
                 executorService.submit(new ClientHandler(clientSocket, plantService, objectMapper));
             }
         } catch (IOException e) {

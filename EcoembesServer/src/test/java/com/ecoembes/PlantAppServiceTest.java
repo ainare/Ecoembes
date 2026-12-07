@@ -11,7 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.ecoembes.dao.PlantRepository;
+import com.ecoembes.dao.IPlantRepository;
 import com.ecoembes.dto.PlantCapacityDTO;
 import com.ecoembes.facade.PlantController;
 import com.ecoembes.service.PlantAppService;
@@ -21,21 +21,27 @@ import com.ecoembes.service.PlantAppService;
 class PlantAppServiceTest {
 
 	@Autowired
-	private PlantRepository plantRepository;
+	private IPlantRepository plantRepository;
 
 	private PlantAppService plantAppService;
 
 	@BeforeEach
 	void setUp() {
-		plantRepository.deleteAll();
 		plantAppService = new PlantAppService(plantRepository, new TestPlantGatewayFactory());
 	}
+
+    @Test
+    void testGetAllPlants() {
+        assertEquals(2, plantAppService.getAllPlants().size());
+        assertEquals("PL-01", plantAppService.getAllPlants().getFirst().getId());
+        assertEquals(2, new PlantController(plantAppService).getAllPlants().getBody().size());
+    }
 
 	@Test
 	void testGetAvailableCapacity() {
 		LocalDate today = LocalDate.now();
 
-		Double capacity = plantAppService.checkCapacity("PL-01", today).availableCapacityTons().doubleValue();
+		Double capacity = plantAppService.getCapacity("PL-01", today).availableCapacityTons().doubleValue();
 
 		assertEquals(25.5, capacity, 0.001);
 	}
@@ -56,7 +62,7 @@ class PlantAppServiceTest {
 		LocalDate today = LocalDate.now();
 
 		ResponseStatusException error = assertThrows(ResponseStatusException.class,
-				() -> plantAppService.checkCapacity("PL-99", today));
+				() -> plantAppService.getCapacity("PL-99", today));
 
 		assertEquals(404, error.getStatusCode().value());
 	}
@@ -66,7 +72,7 @@ class PlantAppServiceTest {
 		LocalDate date = LocalDate.now().plusDays(11);
 
 		ResponseStatusException error = assertThrows(ResponseStatusException.class,
-				() -> plantAppService.checkCapacity("PL-01", date));
+				() -> plantAppService.getCapacity("PL-01", date));
 
 		assertEquals(404, error.getStatusCode().value());
 	}
@@ -75,7 +81,7 @@ class PlantAppServiceTest {
 	void testSecondPlantCapacity() {
 		LocalDate date = LocalDate.now().plusDays(10);
 
-		Double capacity = plantAppService.checkCapacity("PL-02", date).availableCapacityTons().doubleValue();
+		Double capacity = plantAppService.getCapacity("PL-02", date).availableCapacityTons().doubleValue();
 
 		assertEquals(30.0, capacity, 0.001);
 	}

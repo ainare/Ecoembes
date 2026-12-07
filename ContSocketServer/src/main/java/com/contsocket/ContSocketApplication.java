@@ -1,24 +1,38 @@
 package com.contsocket;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.util.Properties;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+import com.contsocket.config.ContSocketDataInitializer;
 import com.contsocket.service.ContSocketPlantService;
 import com.contsocket.socket.ContSocketTcpServer;
 
 public class ContSocketApplication {
-
-    private static final int DEFAULT_PORT = 8081;
-
-    public static void main(String[] args) {
-        int port = DEFAULT_PORT;
-        if (args.length > 0) {
-            try {
-                port = Integer.parseInt(args[0]);
-            } catch (NumberFormatException e) {
-                System.err.println("Puerto inválido en argumentos, usando puerto por defecto " + DEFAULT_PORT);
-            }
+    public static void main(String[] args) throws IOException {
+        Properties properties = new Properties();
+        try (InputStream input = ContSocketApplication.class.getResourceAsStream("/contsocket.properties")) {
+            if (input == null) throw new IOException("Missing contsocket.properties");
+            properties.load(input);
         }
+        int port = Integer.parseInt(args.length > 0 ? args[0] : properties.getProperty("server.port"));
+        int timeout = Integer.parseInt(properties.getProperty("server.timeout-ms"));
+        BigDecimal dailyCapacity = new BigDecimal(properties.getProperty("plant.daily-capacity-tons"));
 
         ContSocketPlantService plantService = new ContSocketPlantService();
-        ContSocketTcpServer server = new ContSocketTcpServer(port, plantService);
-        server.start();
+        ContSocketDataInitializer initializer = new ContSocketDataInitializer(plantService, dailyCapacity);
+        initializer.refresh();
+
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        scheduler.scheduleAtFixedRate(initializer::refresh, 1, 1, TimeUnit.MINUTES);
+        try {
+            new ContSocketTcpServer(port, timeout, plantService).start();
+        } finally {
+            scheduler.shutdownNow();
+        }
     }
 }

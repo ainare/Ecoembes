@@ -1,4 +1,3 @@
-
 package com.ecoembes.dto;
 
 import com.ecoembes.domain.FillLevel;
@@ -80,4 +79,3 @@ public class DumpsterStatusDTO {
         }
     }
 }
-
