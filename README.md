@@ -26,7 +26,7 @@ Each project has its own source code, dependencies and Gradle configuration.
 
 1. Clone or download the repository.
 2. Configure JDK 21 in Eclipse.
-3. Import each server using **File > Import > Gradle > Existing Gradle Project**.
+3. Import each server individually using **File > Import > Gradle > Existing Gradle Project**.
 4. Run the main classes in the following order:
    - PlasSBServer
    - ContSocketServer
@@ -51,12 +51,14 @@ Alternatively, the servers can be started using the Gradle `bootRun` task for Ec
 |---|---|---|
 | POST | `/login` | Authenticate an employee |
 | POST | `/logout` | Invalidate the session |
+| GET | `/dumpsters` | Retrieve all dumpsters |
 | POST | `/dumpsters` | Register a dumpster |
 | PUT | `/dumpsters/{id}` | Register or update a reading |
 | GET | `/dumpsters/{id}/usage` | Retrieve reading history |
 | GET | `/dumpsters/status` | Retrieve dumpster status by postcode |
-| GET | `/plants/{id}/capacity` | Check plant capacity |
-| POST | `/assignments` | Assign dumpsters to a plant |
+| GET | `/plants` | Retrieve all recycling plants |
+| GET | `/plants/{id}/capacity` | Check plant capacity for a given date |
+| POST | `/assignments` | Assign dumpsters to a recycling plant |
 | POST | `/assignments/{id}/confirm` | Retry a pending assignment |
 
 ### Test Credentials
@@ -64,20 +66,39 @@ Alternatively, the servers can be started using the Gradle `bootRun` task for Ec
 - Email: `empleado@ecoembes.com`
 - Password: `123456`
 
+These credentials are intended for local testing only.
+
 Protected endpoints require an `Authorization: Bearer <token>` header containing the token returned by the login operation.
+
+## Architecture and Design Patterns
+
+- **Data Access Object (DAO):** repository interfaces provide access to persistent data.
+- **Service Gateway:** `IPlantGateway` defines a common interface for communication with external recycling plants. `PlasSbGateway` uses REST, while `ContSocketGateway` uses TCP sockets.
+- **Factory:** `PlantGatewayFactory` creates the appropriate gateway through the `createPlant()` method, keeping protocol-specific decisions outside the application services.
+
+Application services manage business logic, while controllers expose REST endpoints and DTOs transfer data between components.
+
+Data initialization is handled by separate initializer classes in the `config` packages.
 
 ## Persistence
 
 EcoembesServer and PlasSBServer use H2 databases stored in their respective `data/` directories. ContSocketServer stores its data in memory.
 
-## Design Patterns
+## TW2 Revision
 
-- Data Access Object (DAO)
-- Service Gateway
-- Factory
+Following the technical review, the project includes:
 
-## Documentation
+- Consistent interface naming with the `I` prefix.
+- Gateway creation through `PlantGatewayFactory`.
+- Plant capacity queries through `IPlantGateway`.
+- Separation of data initialization from application services.
+- New `getAllPlants()` and `getAllDumpsters()` operations.
+- Removal of redundant legacy code while preserving TW1 functionality.
 
-The TW2 documentation includes the external API specifications, UML class diagram, sequence diagram and functional validation performed using Postman.
+## Documentation and Testing
+
+The project documentation includes API specifications, UML diagrams and functional testing with Postman.
+
+The UML diagrams are being updated to reflect the revised implementation.
 
 GitHub repository: https://github.com/ainare/Ecoembes
